@@ -1,7 +1,10 @@
 from typing import List
 import logging
 
+from api.certification import certify_answer
+from core_types.certified_answer import CertifiedAnswer
 from core_types.decision import Decision, DecisionStatus
+from core_types.signals import InternalConfidence, Stability
 from extraction.facts import extract_facts
 
 from models.base import LanguageModel
@@ -17,7 +20,7 @@ def mi_aware_answer(
     question_type: str,
     model: LanguageModel,
     num_runs: int = 3,
-) -> Decision:
+) -> CertifiedAnswer:
     """
     Public MI-aware answer API.
 
@@ -33,12 +36,18 @@ def mi_aware_answer(
     # Phase 1 — Contract enforcement
     # -------------------------------------------------
     if question_type != "FACT":
-        return Decision(
-            status=DecisionStatus.REJECT,
-            answer_text=None,
-            reason="MI-aware gate only applies to FACT questions",
+        decision = Decision(
+        status=DecisionStatus.REJECT,
+        answer_text=None,
+        reason="MI-aware gate only applies to FACT questions",
         )
 
+        return certify_answer(
+            decision=decision,
+            stability=Stability.UNSTABLE,
+            confidence=InternalConfidence.UNKNOWN,
+            facts=[],
+        )
     if num_runs < 2:
         return Decision(
             status=DecisionStatus.REJECT,
@@ -80,8 +89,24 @@ def mi_aware_answer(
     # -------------------------------------------------
     # Phase 4 — Final decision
     # -------------------------------------------------
-    return decide(
+    # return decide(
+    #     stability=stability,
+    #     confidence=confidence,
+    #     answer_text=raw_answers[0],
+    # )
+    
+    decision = decide(
+    stability=stability,
+    confidence=confidence,
+    answer_text=raw_answers[0],
+    )
+
+    # Collect agreed facts for evidence
+    agreed_facts = sorted(set.intersection(*fact_sets)) if fact_sets else []
+
+    return certify_answer(
+        decision=decision,
         stability=stability,
         confidence=confidence,
-        answer_text=raw_answers[0],
+        facts=agreed_facts,
     )

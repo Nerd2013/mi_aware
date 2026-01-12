@@ -46,15 +46,15 @@ def test_trust_when_facts_are_stable():
         "The original iPhone debuted in 2007."
     ])
 
-    decision = mi_aware_answer(
+    certified = mi_aware_answer(
         question_text="What year did the iPhone launch?",
         question_type="FACT",
         model=model,
         num_runs=3,
     )
 
-    assert decision.status == DecisionStatus.QUALIFY
-    assert "Internal confidence unavailable" in decision.reason
+    assert certified.decision == DecisionStatus.QUALIFY
+    assert "Internal confidence unavailable" in certified.explanation
     
 def test_reject_when_facts_conflict():
     model = MockModel([
@@ -63,15 +63,15 @@ def test_reject_when_facts_conflict():
         "Apple introduced the iPhone in 2007."
     ])
 
-    decision = mi_aware_answer(
+    certified = mi_aware_answer(
         question_text="What year did the iPhone launch?",
         question_type="FACT",
         model=model,
         num_runs=3,
     )
 
-    assert decision.status == DecisionStatus.REJECT
-    
+    assert certified.decision == DecisionStatus.REJECT
+    assert certified.policy_hint == "block"
     
 def test_reject_non_fact_question():
     model = MockModel([
@@ -79,11 +79,12 @@ def test_reject_non_fact_question():
         "Apple succeeded due to marketing."
     ])
 
-    decision = mi_aware_answer(
+    certified = mi_aware_answer(
         question_text="Why did Apple succeed?",
         question_type="WHY",
         model=model,
         num_runs=2,
     )
 
-    assert decision.status == DecisionStatus.REJECT
+    assert certified.decision == DecisionStatus.REJECT
+    assert certified.policy_hint == "block"
